@@ -1,0 +1,56 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YouTube_Free • ESP32-C3</title>
+<style>
+body{background:#101a24;color:#eef6ff;font:16px system-ui;max-width:440px;margin:5vh auto;padding:16px}
+small{color:#74e0bd;letter-spacing:2px}h1{margin:.25em 0}pre,form{padding:18px;border-radius:16px;background:#1a2938;white-space:pre-wrap;line-height:1.55}
+input,button,select{box-sizing:border-box;width:100%;margin:6px 0 12px;padding:12px;border-radius:9px;border:1px solid #496477;color:inherit;background:#101a24;font:inherit}
+button{background:#74e0bd;color:#102031;font-weight:bold;cursor:pointer}input[type=checkbox]{width:auto}p{color:#bdd0db}
+</style>
+<small>ESP32-C3 / WI-FI</small><h1>YouTube_Free</h1>
+<label>Пароль панели<input id="auth" type="password"></label>
+<button id="check">Показать состояние</button><pre id="info">Введите пароль из USB-консоли</pre>
+<form id="settings" hidden>
+<strong>Домашняя сеть · 2,4 ГГц</strong><p>Пустые поля сохраняют текущие значения. Для новой сети укажите оба поля.</p>
+<label>SSID<input id="ssid" maxlength="32"></label>
+<label>Пароль Wi-Fi<input id="key" type="password" maxlength="63"></label>
+<label>Новый пароль YouTube_Free<input id="apkey" type="password" maxlength="63"></label>
+<label>Новый пароль панели (A–Z, a–z, 0–9, _, -)<input id="admin" type="password" maxlength="63"></label>
+<p>Пароли от 8 до 63 байт</p>
+<label>TCP/443 · YouTube<select id="mode"><option value="0">0 · Обычный NAT</option><option value="1">1 · После первого символа SNI</option><option value="2">2 · В середине SNI</option><option value="3">3 · Обратный порядок и подбор для видео</option></select></label>
+<label><input type="checkbox" id="udp"> Блокировать UDP/443 для всех сайтов</label>
+<p>Клиенты с поддержкой TCP смогут перейти на него. Возможна задержка.</p>
+<button>Сохранить и перезапустить</button></form>
+<script>
+const el=id=>document.getElementById(id)
+let timer
+async function request(path,body){
+ const res=await fetch(path,{method:body?'POST':'GET',headers:{'X-Admin':el('auth').value},body})
+ const msg=await res.text()
+ if(!res.ok) throw Error(msg)
+ if(!body && el("settings").hidden){
+  el("mode").value=res.headers.get("X-Mode")
+  el("udp").checked=res.headers.get("X-UDP")==="1"
+ }
+ return msg
+}
+async function statusNow(){
+ clearTimeout(timer)
+ try{
+  el('info').textContent=await request('/status')
+  el('settings').hidden=false
+  timer=setTimeout(statusNow,3000)
+ }catch(e){el('info').textContent=e.message}
+}
+el('check').onclick=statusNow
+el('settings').onsubmit=async e=>{
+ e.preventDefault()
+ clearTimeout(timer)
+ const data=['ssid','key','apkey','admin'].map(id=>el(id).value)
+ try{el('info').textContent=await request('/save',[...data,el("mode").value+Number(el("udp").checked)].join('\n'))}
+ catch(e){el('info').textContent=e.message}
+ el('info').scrollIntoView()
+}
+</script></html>
+
+
+
