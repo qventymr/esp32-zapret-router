@@ -127,18 +127,18 @@ static void append_stats(char *buf, size_t size)
     int64_t now=esp_timer_get_time();
     unsigned up=rx_ap,down=rx_sta;
     int64_t dt=now-last;
-    snprintf(buf,size,"\nSTA RX %llu кбит/с · AP RX %llu кбит/с\nSplit %u · UDP drop %u · RAM pass %u\nРежим %d · UDP/443 %s\nDNS %u / %u ответов\nServerHello %u · RST %u · Alert %u\nVideo TLS %u / %u · повторы %u\nVideo TCP %u КБ",
-        (unsigned long long)((down-old_down)*8000ULL/(dt+1)),
-        (up-old_up)*8000ULL/(dt+1), (unsigned)splits,(unsigned)drops,(unsigned)missed,
-        cfg.mode,cfg.block_udp ? "off":"on",(unsigned)replies,(unsigned)queries,
+
+    snprintf(buf,size,
+        ",\"down\":%llu,\"up\":%llu,\"split\":%u,\"dropped\":%u,\"missed\":%u,"
+        "\"mode\":%u,\"blocked\":%u,\"replies\":%u,\"queries\":%u,"
+        "\"hello\":%u,\"rst\":%u,\"alert\":%u,\"videoHello\":%u,"
+        "\"videoAttempts\":%u,\"retries\":%u,\"videoKiB\":%u}",
+        (down-old_down)*8000ULL/(dt+1), (up-old_up)*8000ULL/(dt+1),
+        (unsigned)splits,(unsigned)drops,(unsigned)missed,
+        (unsigned)cfg.mode,(unsigned)cfg.block_udp,(unsigned)replies,(unsigned)queries,
         (unsigned)server_hellos,(unsigned)resets,(unsigned)alerts,
         (unsigned)video_hellos,(unsigned)video_attempts,(unsigned)video_retries,(unsigned)cdn_bytes/1024);
     old_up=up;
     old_down=down;
     last=now;
 }
-
-
-
-
-

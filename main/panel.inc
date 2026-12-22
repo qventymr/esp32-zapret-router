@@ -17,7 +17,7 @@ static bool local_request(httpd_req_t *r)
 
 static esp_err_t panel(httpd_req_t *r)
 {
-    if (!local_request(r)) return httpd_resp_send_err(r, HTTPD_404_NOT_FOUND, "Local only");
+    if (!local_request(r)) return httpd_resp_send_err(r, HTTPD_404_NOT_FOUND, "Connect to YouTube_Free to access this page.");
     httpd_resp_set_hdr(r, "Cache-Control", "no-store");
     httpd_resp_set_hdr(r, "X-Frame-Options", "DENY");
     if (!strcmp(r->uri, "/")) {
@@ -27,17 +27,18 @@ static esp_err_t panel(httpd_req_t *r)
     char auth[64];
     if (httpd_req_get_hdr_value_str(r,"X-Admin",auth,sizeof(auth)) != ESP_OK || strcmp(auth,cfg.admin)) {
         vTaskDelay(pdMS_TO_TICKS(350));
-        return httpd_resp_send_err(r, HTTPD_401_UNAUTHORIZED, "Проверьте пароль панели");
+        return httpd_resp_send_err(r, HTTPD_401_UNAUTHORIZED, "Incorrect admin password.");
     }
     httpd_resp_set_type(r, "text/plain; charset=utf-8");
     if (r->method == HTTP_GET) {
+        httpd_resp_set_type(r, "application/json");
         char status[640];
         wifi_sta_list_t list = {0};
         esp_wifi_ap_get_sta_list(&list);
         esp_netif_ip_info_t ip = {0};
         esp_netif_get_ip_info(sta, &ip);
-        snprintf(status,sizeof(status),"STA %s  " IPSTR "\nКлиенты %d / 3\nRAM %lu Б · мин. %lu Б",
-                 online ? "DHCP OK" : "offline", IP2STR(&ip.ip), list.num,
+        snprintf(status,sizeof(status),"{\"online\":%s,\"ip\":\"" IPSTR "\",\"clients\":%d,\"free\":%lu,\"min\":%lu",
+                 online ? "true" : "false", IP2STR(&ip.ip), list.num,
                  (unsigned long)esp_get_free_heap_size(), (unsigned long)esp_get_minimum_free_heap_size());
         append_stats(status+strlen(status),sizeof(status)-strlen(status));
         httpd_resp_set_hdr(r,"X-Mode",cfg.mode==1?"1":cfg.mode==2?"2":cfg.mode==3?"3":"0");
@@ -73,12 +74,12 @@ static esp_err_t panel(httpd_req_t *r)
     if (strlen(p)!=2 || p[0]<'0' || p[0]>'3' || (p[1]!='0' && p[1]!='1')) goto bad;
     next.mode=p[0]-'0';
     next.block_udp=p[1]-'0';
-    if (save(&next)!=ESP_OK) return httpd_resp_send_err(r,HTTPD_500_INTERNAL_SERVER_ERROR,"NVS error");
-    httpd_resp_sendstr(r,"Сохранено. Перезагрузка…");
+    if (save(&next)!=ESP_OK) return httpd_resp_send_err(r,HTTPD_500_INTERNAL_SERVER_ERROR,"Could not save settings.");
+    httpd_resp_sendstr(r,"Settings saved. Reconnect to YouTube_Free after the restart.");
     vTaskDelay(pdMS_TO_TICKS(700));
     esp_restart();
 bad:
-    return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST,"Проверьте длину полей и пароль новой сети");
+    return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST,"Check the field lengths and enter a password for the new network.");
 }
 
 static void panel_start(void)
@@ -96,6 +97,3 @@ static void panel_start(void)
     };
     for (int i=0;i<3;i++) ESP_ERROR_CHECK(httpd_register_uri_handler(server,&routes[i]));
 }
-
-
-

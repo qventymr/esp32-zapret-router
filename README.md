@@ -1,22 +1,22 @@
-**Русский** · [English](README.en.md)
+**English** · [Русский](README.ru.md)
 
 # ESP32-Zapret-Router
 
-Прошивка для **ESP32-C3 Super Mini**, которая подключается к домашнему Wi-Fi и создаёт отдельную сеть для Smart TV. На телевизоре достаточно выбрать эту сеть. Устанавливать приложения, VPN или сертификаты не нужно.
+Firmware for the **ESP32-C3 Super Mini** that connects to your home Wi-Fi and creates a separate network for a Smart TV. Select the network on your TV. No additional apps, VPN or certificates are required.
 
-**[Скачать прошивку](https://github.com/qventymr/esp32-zapret-router/releases/latest)** · [ESP-IDF v5.5.2](https://github.com/espressif/esp-idf/tree/v5.5.2) · [Issues](https://github.com/qventymr/esp32-zapret-router/issues)
+**[Download firmware](https://github.com/qventymr/esp32-zapret-router/releases/latest)** · [ESP-IDF v5.5.2](https://github.com/espressif/esp-idf/tree/v5.5.2) · [Issues](https://github.com/qventymr/esp32-zapret-router/issues)
 
-## Как устроена сеть
+## Network layout
 
-Домашний роутер → Wi-Fi 2,4 ГГц → ESP32-C3 → **YouTube_Free** → телевизор
+Home router → 2.4 GHz Wi-Fi → ESP32-C3 → **YouTube_Free** → TV
 
-- Один радиомодуль одновременно работает как клиент и точка доступа WPA2. Канал общий, подключить можно до трёх клиентов.
-- IPv4, DHCP, NAPT на 192 записи и пересылка DNS на домашний роутер. При разрыве Wi-Fi плата повторяет попытку подключения через 5 секунд.
-- Локальная панель показывает состояние сети, скорость, свободную память и счётчики TLS. Параметры хранятся в NVS. Внешней телеметрии нет.
+- A single radio runs in station and WPA2 access point modes on the same channel, with up to three clients.
+- IPv4, DHCP, 192 NAPT entries and DNS forwarding to the home router. The board retries Wi-Fi association five seconds after a disconnect.
+- The local dashboard shows connection status, throughput, free memory and TLS counters. Settings persist in NVS. No external telemetry.
 
-## Установка готовой прошивки
+## Flash the prebuilt firmware
 
-Нужны ESP32-C3 Super Mini с 4 МБ флеш-памяти, USB-кабель с передачей данных и Python 3.12. Скачайте ZIP с пометкой **esp32c3** из [Releases](https://github.com/qventymr/esp32-zapret-router/releases/latest), распакуйте и откройте терминал в папке с тремя файлами .bin. Замените PORT на порт платы, например COM3 или /dev/ttyACM0.
+Use an ESP32-C3 Super Mini with 4 MB flash, a USB data cable and Python 3.12. Download the **esp32c3** ZIP from [Releases](https://github.com/qventymr/esp32-zapret-router/releases/latest), extract it and open a terminal in the folder containing the three .bin files. Replace PORT with the board port, such as COM3 or /dev/ttyACM0.
 
 ```sh
 python -m pip install "esptool==4.14.0" pyserial
@@ -25,72 +25,72 @@ python -m esptool --port PORT flash_id
 python -m esptool --port PORT get_security_info
 ```
 
-Продолжайте только для ESP32-C3 с 4 МБ, отключёнными Secure Boot и Flash Encryption. Если нет связи, удерживайте BOOT, кратко нажмите RST, отпустите BOOT и заново проверьте порт.
+Continue only for an ESP32-C3 with 4 MB flash and both Secure Boot and Flash Encryption disabled. If connection fails, hold BOOT, tap RST, release BOOT and check the port again.
 
-> **Внимание.** Запись заменит загрузчик, разметку и приложение. Старые данные могут стать недоступны. Сохраните копию в приватной папке вне репозитория. Дамп может содержать пароли. Используйте новое имя файла для каждой копии.
+> **Warning.** Flashing replaces the bootloader, partition table and application. Existing data may become inaccessible. Back up to a private location outside the repository. Flash dumps may contain passwords. Use a fresh filename for each backup.
 
 ```sh
 python -m esptool --chip esp32c3 --port PORT read_flash 0 0x400000 ../backup.bin
 python -m esptool --chip esp32c3 --port PORT verify_flash 0 ../backup.bin
 ```
 
-После успешной сверки копии проверьте SHA-256 файлов по SHA256SUMS.txt и запишите три образа. При ошибке любой команды остановитесь.
+Once the backup verifies, compare the image hashes with SHA256SUMS.txt, then write all three images. Stop if any command fails.
 
 ```sh
 python -m esptool --chip esp32c3 --port PORT write_flash --flash_mode dio --flash_freq 80m --flash_size 4MB 0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 esp32-zapret-router.bin
 python -m serial.tools.miniterm PORT 115200
 ```
 
-Нажмите RST при отпущенной BOOT. Если изменился порт, откройте терминал на новом порту. Для выхода из miniterm нажмите Ctrl+]. При обновлении той же разметки можно записать только приложение по адресу 0x10000. Полное стирание удалит настройки.
+Tap RST with BOOT released. Reopen the terminal on the new port if it changes. Exit miniterm with Ctrl+]. To update an installation with the same partition layout, write only the app at 0x10000. Erasing all flash removes settings.
 
-## Первое подключение
+## First connection
 
-1. В USB-консоли найдите строку `First setup`. Плата сама генерирует пароли. Значение после `WPA2=` нужно для Wi-Fi, после `admin=` — для панели. Пока домашний SSID пуст, строка повторяется при загрузке. Сохраните пароли в безопасном месте.
-2. Подключите телефон к **YouTube_Free**. Останьтесь в сети при предупреждении об отсутствии интернета. На время теста отключите мобильные данные.
-3. Откройте [http://192.168.4.1](http://192.168.4.1), введите пароль панели и нажмите **Показать состояние**.
-4. Укажите SSID и пароль домашней сети 2,4 ГГц с WPA2. Её подсеть не должна пересекаться с 192.168.4.0/24. Пустые поля оставляют старые значения.
-5. Начните с режима 0, нажмите **Сохранить и перезапустить**. Повторно подключитесь к YouTube_Free, проверьте **STA DHCP OK** и откройте обычный сайт.
-6. Для YouTube выберите **режим 3**. Оставьте флажок блокировки UDP/443 снятым. После сохранения подключите телевизор к YouTube_Free и запустите ролик.
+1. Find `First setup` in the USB console. The board generates its own credentials. Use the value after `WPA2=` for Wi-Fi and after `admin=` for the dashboard. The line appears at every boot until the home SSID is set. Store both passwords securely.
+2. Join **YouTube_Free** on your phone. Stay connected when warned about missing internet. Disable cellular data during testing.
+3. Visit [http://192.168.4.1](http://192.168.4.1). Enter the dashboard password and tap **Sign in**.
+4. Enter your home 2.4 GHz WPA2 network name and password in **SSID** and **Wi-Fi password**. The home subnet must not overlap 192.168.4.0/24. Blank fields retain existing values.
+5. Start with mode 0 and tap **Save and restart**. Rejoin YouTube_Free, check **Connected** and open an ordinary website.
+6. For YouTube, select **mode 3** and leave **Block UDP/443 for all sites** unchecked. Save, connect the TV to YouTube_Free and play a video.
 
-Панель использует локальный HTTP, настройки в NVS не зашифрованы. Настраивайте устройство в доверенной сети и ограничьте доступ к USB. Пароли занимают 8–63 байта, SSID — до 32 байт. Для пароля панели разрешены латинские буквы, цифры, дефис и подчёркивание.
+The local dashboard uses HTTP and NVS storage is unencrypted. Configure on a trusted network and restrict physical USB access. Passwords take 8–63 bytes and the SSID up to 32 bytes. The dashboard password accepts ASCII letters, digits, hyphens and underscores.
 
-## Режимы обработки TCP
+## TCP modes
 
-| Режим | Обработка ClientHello |
+| Mode | ClientHello processing |
 |---|---|
-| 0 | Обычная маршрутизация |
-| 1 | Разрез после первого байта открытого имени SNI |
-| 2 | Разрез в середине SNI |
-| 3 | Обратный порядок сегментов и подбор стратегии для GoogleVideo |
+| 0 | Ordinary routing |
+| 1 | Split after the first byte of the visible SNI hostname |
+| 2 | Split halfway through the hostname |
+| 3 | Reverse segment order and adaptive handling for GoogleVideo |
 
-Обработчик lwIP проверяет транзитный IPv4 TCP/443 до NAPT. Для [выбранных доменов](main/packet.c) он меняет границы TCP-сегментов, сохраняя исходные данные. HTTPS не расшифровывается. В режиме 3 для GoogleVideo сравниваются три варианта разбиения и передача без изменений. После подтверждения 64 КиБ клиентом успешный вариант получает приоритет до двух минут.
+The lwIP hook checks forwarded IPv4 TCP/443 traffic before NAPT. For [selected domains](main/packet.c) it changes TCP segmentation while preserving the original byte stream. HTTPS stays encrypted. Mode 3 compares three segmentation strategies and an unchanged control for GoogleVideo. Once a client acknowledges 64 KiB, the corresponding strategy gets priority for up to two minutes.
 
-Зашифрованное имя ECH и неполное расширение SNI в начале соединения ограничивают распознавание. QUIC не разбирается. Отдельный флажок блокирует UDP/443 **для всех сайтов** на подходящих пакетах. Переход на TCP зависит от клиента.
+ECH and incomplete SNI extensions can prevent matching. QUIC is not parsed. A separate checkbox drops eligible UDP/443 packets **for all sites**. TCP fallback depends on the client.
 
-## Если видео не открывается
+## Troubleshooting
 
-- Проверьте, что телефон остался в YouTube_Free после перезагрузки. Если нет интернета, проверьте STA, адрес и DNS. Локальный DNS поддерживает UDP/53.
-- Если страница открывается, но ролик зависает, начните с 360p и сравните 480p на том же ролике. В режиме 3 следите за Video TLS и Video TCP. Они не учитывают QUIC.
-- В обращении укажите модель платы, версию, режим и обезличенные счётчики. Удалите пароли, SSID, MAC, IP и пути к файлам. Не прикладывайте дампы памяти и полный USB-журнал.
+- Check that the phone stayed on YouTube_Free after reboot. If offline, check STA status, the assigned IP and DNS. The local DNS relay supports UDP/53.
+- If the page loads but playback stalls, start at 360p and compare 480p on the same clip. In mode 3, open **Diagnostics** to see Video TLS and Video TCP. These counters exclude QUIC.
+- For an issue, include the board model, version, mode and sanitized counters. Remove credentials, SSIDs, MACs, IP addresses and file paths. Keep flash dumps and full serial logs private.
 
-## Сборка и тесты
+## Build and tests
 
-В активированной консоли [ESP-IDF v5.5.2](https://docs.espressif.com/projects/esp-idf/en/v5.5.2/esp32c3/get-started/index.html) из корня проекта выполните следующие команды. Цель esp32c3 задана в CMake.
+Run from the repository root in an activated [ESP-IDF v5.5.2](https://docs.espressif.com/projects/esp-idf/en/v5.5.2/esp32c3/get-started/index.html) shell. CMake selects esp32c3.
 
 ```sh
 idf.py build
 idf.py size
 ```
 
-После резервного копирования для прошивки из исходников используйте `idf.py -p PORT flash monitor`. Для тестов на ПК нужны Python 3.12, GCC и Node.js. На Windows используйте MinGW-w64.
+After backing up, use `idf.py -p PORT flash monitor` to flash from source. Host tests use Python 3.12, GCC and Node.js. On Windows use MinGW-w64.
 
 ```sh
 python -B tests/transit.py
 node tests/panel.js
 ```
 
-## Благодарности
+## Acknowledgments
 
-- [Fairen8/esp32-zapret](https://github.com/Fairen8/esp32-zapret) — спасибо за esp_desync. Из desync_tls.c перенесён поиск SNI, идеи split и disorder адаптированы для транзитных пакетов. [MIT](licenses/esp32-zapret.txt).
-- [martin-ger/esp32_nat_router](https://github.com/martin-ger/esp32_nat_router) — спасибо за пример архитектуры AP+STA, NAPT и перехвата трафика на сетевых интерфейсах. Реализация написана отдельно.
-- [Espressif ESP-IDF](https://github.com/espressif/esp-idf) и lwIP — сетевой стек и инструменты сборки. [Лицензии компонентов](licenses/).
+- [Fairen8/esp32-zapret](https://github.com/Fairen8/esp32-zapret) — thank you for esp_desync. The SNI parser comes from desync_tls.c. Split and disorder strategies were adapted for forwarded packets. [MIT](licenses/esp32-zapret.txt).
+- [martin-ger/esp32_nat_router](https://github.com/martin-ger/esp32_nat_router) — thank you for the AP+STA, NAPT and network interface hook design reference. The implementation here was written independently.
+- [Espressif ESP-IDF](https://github.com/espressif/esp-idf) and lwIP provide the build tools and networking stack. [Component notices](licenses/).

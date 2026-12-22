@@ -1,56 +1,231 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>YouTube_Free • ESP32-C3</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube_Free · Router</title>
 <style>
-body{background:#101a24;color:#eef6ff;font:16px system-ui;max-width:440px;margin:5vh auto;padding:16px}
-small{color:#74e0bd;letter-spacing:2px}h1{margin:.25em 0}pre,form{padding:18px;border-radius:16px;background:#1a2938;white-space:pre-wrap;line-height:1.55}
-input,button,select{box-sizing:border-box;width:100%;margin:6px 0 12px;padding:12px;border-radius:9px;border:1px solid #496477;color:inherit;background:#101a24;font:inherit}
-button{background:#74e0bd;color:#102031;font-weight:bold;cursor:pointer}input[type=checkbox]{width:auto}p{color:#bdd0db}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:0 20px 36px;max-width:560px;font:15px/1.45 system-ui,sans-serif;color:#181a1d}
+header,.row,.check{display:flex;align-items:center;gap:10px}
+header{margin:36px 0 0;padding-bottom:20px;border-bottom:1px solid #dedfe2}
+h1,h2,p,dl,dd{margin:0}
+h1{font-size:21px;letter-spacing:-.6px}
+h2,summary{font-size:16px;font-weight:600}
+p,dt,#ip,#logout{font-size:14px;color:#61666e}
+p{margin-top:5px}
+button,input,select{font:inherit;color:inherit}
+input:not([type=checkbox]),select,button{padding:10px 12px;width:100%;border:1px solid #bfc3c8;border-radius:5px;background:white;font-size:16px}
+input:not([type=checkbox]),select{display:block;margin-top:5px}
+label{display:block;font-size:14px;font-weight:500;margin-top:14px}
+input,select{font-weight:400}
+button,summary,select,.check{cursor:pointer}
+button{background:#1c1e22;color:white;border-color:transparent;margin-top:20px;font-weight:550}
+button:hover{background:#34373b}
+button:disabled{opacity:.55}
+#logout{margin:0 0 0 auto;background:none;border:0;width:auto;padding:6px 0}
+#logout:hover{text-decoration:underline}
+section,details{padding:18px 0;border-bottom:1px solid #dedfe2}
+details{padding:14px 0}
+summary{list-style:none;padding:3px 0}
+summary::-webkit-details-marker{display:none}
+summary:after{float:right;content:"+";font-size:19px;line-height:1;font-weight:400}
+details[open] summary:after{content:"−"}
+.row,dl{justify-content:space-between}
+#state:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#999;margin:0 8px 2px 0}
+#state.online:before{background:#18834e}
+dl{display:grid;grid-template-columns:1fr auto;gap:5px 12px;margin-top:12px}
+dd{font-variant-numeric:tabular-nums;text-align:right;font-size:14px}
+.check{font-weight:400}
+input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:#1c1e22}
+#login{margin:28px 0}
+#notice:not(:empty){margin:16px 0;color:#a52a21}
+#notice.ok{color:#17643e}
+@media(max-width:480px){header{margin-top:20px}body{padding-inline:16px}}
 </style>
-<small>ESP32-C3 / WI-FI</small><h1>YouTube_Free</h1>
-<label>Пароль панели<input id="auth" type="password"></label>
-<button id="check">Показать состояние</button><pre id="info">Введите пароль из USB-консоли</pre>
-<form id="settings" hidden>
-<strong>Домашняя сеть · 2,4 ГГц</strong><p>Пустые поля сохраняют текущие значения. Для новой сети укажите оба поля.</p>
-<label>SSID<input id="ssid" maxlength="32"></label>
-<label>Пароль Wi-Fi<input id="key" type="password" maxlength="63"></label>
-<label>Новый пароль YouTube_Free<input id="apkey" type="password" maxlength="63"></label>
-<label>Новый пароль панели (A–Z, a–z, 0–9, _, -)<input id="admin" type="password" maxlength="63"></label>
-<p>Пароли от 8 до 63 байт</p>
-<label>TCP/443 · YouTube<select id="mode"><option value="0">0 · Обычный NAT</option><option value="1">1 · После первого символа SNI</option><option value="2">2 · В середине SNI</option><option value="3">3 · Обратный порядок и подбор для видео</option></select></label>
-<label><input type="checkbox" id="udp"> Блокировать UDP/443 для всех сайтов</label>
-<p>Клиенты с поддержкой TCP смогут перейти на него. Возможна задержка.</p>
-<button>Сохранить и перезапустить</button></form>
+</head>
+<body>
+<header>
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+    <path d="M2 8q10-9 20 0M5.5 11.5q6.5-6 13 0M9 15q3-3 6 0"/><circle cx="12" cy="19" r="1.3" fill="currentColor" stroke="none"/>
+  </svg>
+  <h1>YouTube_Free</h1>
+  <button id="logout" hidden>Sign out</button>
+</header>
+<main>
+<form id="login">
+  <label>Admin password<input id="auth" type="password" maxlength="63" autocomplete="current-password" required></label>
+  <p>First time? Use the admin password from the USB console.</p>
+  <button id="check">Sign in</button>
+</form>
+<p id="notice" role="status"></p>
+<form id="settings" hidden autocomplete="off">
+  <section>
+    <div class="row"><h2 id="state">Offline</h2><span id="ip"></span></div>
+    <dl>
+      <dt>Clients</dt><dd id="clients"></dd>
+      <dt>Download</dt><dd id="down"></dd>
+      <dt>Upload</dt><dd id="up"></dd>
+      <dt>Free memory</dt><dd id="free"></dd>
+    </dl>
+  </section>
+  <details>
+    <summary>Diagnostics</summary>
+    <dl>
+      <dt>Active mode</dt><dd id="active"></dd>
+      <dt>Minimum free memory</dt><dd id="min"></dd>
+      <dt>DNS replies / queries</dt><dd id="dns"></dd>
+      <dt>TCP splits</dt><dd id="split"></dd>
+      <dt>UDP drops</dt><dd id="dropped"></dd>
+      <dt>Low memory skips</dt><dd id="missed"></dd>
+      <dt>ServerHello</dt><dd id="hello"></dd>
+      <dt>TCP resets</dt><dd id="rst"></dd>
+      <dt>TLS alerts</dt><dd id="alert"></dd>
+      <dt>Video TLS</dt><dd id="video"></dd>
+      <dt>Video retries</dt><dd id="retries"></dd>
+      <dt>Video TCP</dt><dd id="traffic"></dd>
+    </dl>
+  </details>
+  <section>
+    <h2>Home Wi-Fi</h2>
+    <p>Use a 2.4 GHz network. Leave fields blank to keep current settings.</p>
+    <label>SSID<input id="ssid" maxlength="32" autocapitalize="none" spellcheck="false"></label>
+    <label>Wi-Fi password<input id="key" type="password" maxlength="63" autocomplete="new-password"></label>
+  </section>
+  <section>
+    <h2>YouTube</h2>
+    <label>TCP mode
+      <select id="mode">
+        <option value="0">0 · Standard NAT</option>
+        <option value="1">1 · Split after first SNI byte</option>
+        <option value="2">2 · Split at SNI midpoint</option>
+        <option value="3">3 · Reverse and adapt for video</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="udp">Block UDP/443 for all sites</label>
+    <p>This can delay connections or prevent some apps from working.</p>
+  </section>
+  <details>
+    <summary>Change passwords</summary>
+    <p>Use 8–63 bytes. Leave blank to keep existing passwords.</p>
+    <label>New YouTube_Free password<input id="apkey" type="password" maxlength="63" autocomplete="new-password"></label>
+    <label>New admin password<input id="admin" type="password" maxlength="63" autocomplete="new-password"></label>
+    <p>Admin passwords can contain letters A–Z, a–z, digits, hyphens and underscores.</p>
+  </details>
+  <button id="save">Save and restart</button>
+</form>
+</main>
 <script>
-const el=id=>document.getElementById(id)
-let timer
-async function request(path,body){
- const res=await fetch(path,{method:body?'POST':'GET',headers:{'X-Admin':el('auth').value},body})
- const msg=await res.text()
- if(!res.ok) throw Error(msg)
- if(!body && el("settings").hidden){
-  el("mode").value=res.headers.get("X-Mode")
-  el("udp").checked=res.headers.get("X-UDP")==="1"
- }
- return msg
+const el = id => document.getElementById(id)
+const show = (id, value) => { el(id).textContent = value }
+let timer, revision = 0, password = ''
+function notice(message, ok = false) {
+  el('notice').className = ok ? 'ok' : ''
+  show('notice', message)
 }
-async function statusNow(){
- clearTimeout(timer)
- try{
-  el('info').textContent=await request('/status')
-  el('settings').hidden=false
-  timer=setTimeout(statusNow,3000)
- }catch(e){el('info').textContent=e.message}
+function signOut() {
+  clearTimeout(timer)
+  revision++
+  password = ''
+  el('login').reset()
+  el('settings').reset()
+  el('settings').hidden = el('logout').hidden = true
+  el('login').hidden = false
+  el('check').disabled = el('save').disabled = false
+  notice('')
 }
-el('check').onclick=statusNow
-el('settings').onsubmit=async e=>{
- e.preventDefault()
- clearTimeout(timer)
- const data=['ssid','key','apkey','admin'].map(id=>el(id).value)
- try{el('info').textContent=await request('/save',[...data,el("mode").value+Number(el("udp").checked)].join('\n'))}
- catch(e){el('info').textContent=e.message}
- el('info').scrollIntoView()
+el('logout').onclick = signOut
+function render(s) {
+  show('state', s.online ? 'Connected' : 'Offline')
+  el('state').className = s.online ? 'online' : ''
+  show('ip', s.online ? s.ip : '')
+  show('clients', s.clients + ' / 3')
+  for (const id of ['up','down']) show(id, s[id] + ' kbit/s')
+  for (const id of ['free','min']) show(id, Math.floor(s[id]/1024) + ' KiB')
+  for (const id of ['split','dropped','missed','hello','rst','alert','retries']) show(id, s[id])
+  show('active', s.mode + (s.blocked ? ' · UDP blocked' : ' · UDP allowed'))
+  show('dns', s.replies + ' / ' + s.queries)
+  show('video', s.videoHello + ' / ' + s.videoAttempts)
+  show('traffic', s.videoKiB + ' KiB')
+  if (el('settings').hidden) {
+    el('mode').value = String(s.mode)
+    el('udp').checked = Boolean(s.blocked)
+    el('auth').value = ''
+    el('login').hidden = true
+    el('settings').hidden = el('logout').hidden = false
+    notice('')
+  }
 }
-</script></html>
-
-
-
+async function refresh() {
+  const current = revision
+  clearTimeout(timer)
+  try {
+    const res = await fetch('/status', {headers:{'X-Admin':password}})
+    const data = res.ok ? await res.json() : null
+    if (current !== revision) return
+    if (res.status === 401) {
+      signOut()
+      notice('Incorrect admin password.')
+      return
+    }
+    if (!data) throw Error()
+    render(data)
+  } catch {
+    if (current !== revision) return
+    if (el('settings').hidden) {
+      notice('Cannot reach the router. Connect to YouTube_Free and try again.')
+      return
+    }
+    show('state','Reconnecting…')
+    el('state').className = ''
+    show('ip','')
+  } finally {
+    if (current === revision) el('check').disabled = false
+  }
+  timer = setTimeout(refresh, 3000)
+}
+el('login').onsubmit = event => {
+  event.preventDefault()
+  password = el('auth').value
+  if (!/^[A-Za-z0-9_-]{8,63}$/.test(password)) return notice('Incorrect admin password.')
+  el('check').disabled = true
+  notice('')
+  return refresh()
+}
+el('settings').onsubmit = async event => {
+  event.preventDefault()
+  if (el('save').disabled) return
+  const values = ['ssid','key','apkey','admin'].map(id => el(id).value)
+  const sizes = values.map(v => new TextEncoder().encode(v).length)
+  let error = ''
+  if (sizes[0] > 32) error = 'SSID must be 32 bytes or less.'
+  else if (sizes.slice(1).some(n => n && (n < 8 || n > 63))) error = 'Passwords must be 8–63 bytes.'
+  else if (/[^A-Za-z0-9_-]/.test(values[3])) error = 'Use letters, digits, hyphens or underscores for the admin password.'
+  if (error) {
+    notice(error)
+    el('notice').scrollIntoView()
+    return
+  }
+  const current = ++revision
+  clearTimeout(timer)
+  el('save').disabled = true
+  const body = [...values,el('mode').value + Number(el('udp').checked)].join('\n')
+  try {
+    const res = await fetch('/save',{method:'POST',headers:{'X-Admin':password},body})
+    const message = await res.text()
+    if (current !== revision) return
+    if (res.ok || res.status === 401) signOut()
+    notice(message, res.ok)
+  } catch {
+    if (current !== revision) return
+    notice('Connection lost. Reconnect and check whether your settings were saved.')
+  }
+  if (current === revision) {
+    el('save').disabled = false
+    timer = setTimeout(refresh, 3000)
+  }
+  el('notice').scrollIntoView()
+}
+</script>
+</body>
+</html>
